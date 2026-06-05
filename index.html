@@ -1,0 +1,1242 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartAttend — AI Attendance System</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f2ee;--surface:#fff;--surface2:#f0ede7;--surface3:#e8e4dc;
+  --border:#ddd9d0;--border2:#ccc8be;
+  --text:#18170f;--text2:#5c5a52;--text3:#9c9a90;
+  --accent:#1a56db;--accent-bg:#eff6ff;--accent-light:#dbeafe;
+  --green:#15803d;--green-bg:#f0fdf4;--green-light:#bbf7d0;
+  --red:#b91c1c;--red-bg:#fef2f2;--red-light:#fecaca;
+  --amber:#92400e;--amber-bg:#fffbeb;--amber-light:#fde68a;
+  --r:12px;--rs:8px;--rxs:6px;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5;overflow-x:hidden}
+
+/* Layout */
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:230px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;z-index:10}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:54px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+.content{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+
+/* Sidebar */
+.sb-logo{padding:18px 16px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.sb-logo-icon{width:34px;height:34px;background:var(--accent);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.sb-logo-text{font-size:15px;font-weight:600;letter-spacing:-0.4px}
+.sb-logo-sub{font-size:10px;color:var(--text3);letter-spacing:0.3px}
+.sb-nav{padding:10px 8px;flex:1;overflow-y:auto}
+.sb-section{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1px;padding:8px 8px 4px}
+.sb-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--rs);cursor:pointer;color:var(--text2);font-size:13px;font-weight:500;transition:all 0.12s;margin-bottom:1px;border:none;background:none;width:100%;text-align:left;font-family:inherit}
+.sb-item:hover{background:var(--surface2);color:var(--text)}
+.sb-item.active{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.sb-item .ic{width:18px;text-align:center;flex-shrink:0}
+.sb-badge{margin-left:auto;background:var(--red-bg);color:var(--red);font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px}
+.sb-footer{padding:10px 12px;border-top:1px solid var(--border)}
+.teacher-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--rs);background:var(--surface2)}
+.av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+
+/* Topbar */
+.page-title{font-size:15px;font-weight:600;letter-spacing:-0.3px;flex:1}
+.topbar-clock{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}
+.ai-status{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:5px 10px;border-radius:20px;border:1px solid var(--border)}
+.ai-dot{width:7px;height:7px;border-radius:50%;background:var(--text3)}
+.ai-dot.ready{background:var(--green);animation:pulse 2s infinite}
+.ai-dot.loading{background:var(--amber);animation:pulse 0.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--rs);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:500;cursor:pointer;transition:all 0.12s;font-family:inherit;white-space:nowrap;line-height:1}
+.btn:hover{background:var(--surface2)}
+.btn:active{transform:scale(0.98)}
+.btn:disabled{opacity:0.45;cursor:not-allowed;transform:none}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{background:#1648c8}
+.btn-success{background:var(--green-bg);color:var(--green);border-color:var(--green-light)}
+.btn-success:hover{background:#dcfce7}
+.btn-danger{background:var(--red-bg);color:var(--red);border-color:var(--red-light)}
+.btn-danger:hover{background:#fee2e2}
+.btn-amber{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-light)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-xs{padding:3px 8px;font-size:11px}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.card-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.7px}
+
+/* Stats */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px}
+.stat-label{font-size:11px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px}
+.stat-val{font-size:28px;font-weight:600;letter-spacing:-1.5px;line-height:1}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:3px}
+
+/* Badge */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600;line-height:1.3}
+.bg{background:var(--green-bg);color:var(--green)}
+.br{background:var(--red-bg);color:var(--red)}
+.ba{background:var(--amber-bg);color:var(--amber)}
+.bb{background:var(--accent-bg);color:var(--accent)}
+.bgr{background:var(--surface2);color:var(--text2)}
+
+/* Table */
+.tbl-wrap{border-radius:var(--r);border:1px solid var(--border);overflow:hidden;background:var(--surface)}
+table{width:100%;border-collapse:collapse}
+th{background:var(--surface2);padding:9px 14px;text-align:left;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#faf9f6}
+
+/* Form */
+.fg{margin-bottom:13px}
+.fl{display:block;font-size:11px;font-weight:700;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.5px}
+.fi{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--rs);font-family:inherit;font-size:13px;background:var(--surface);color:var(--text);outline:none;transition:border-color 0.15s}
+.fi:focus{border-color:var(--accent)}
+.fi::placeholder{color:var(--text3)}
+select.fi{cursor:pointer}
+.input-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* Photo slots */
+.photo-slots{display:flex;gap:8px}
+.photo-slot{flex:1;border:1.5px dashed var(--border);border-radius:var(--rs);aspect-ratio:3/4;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all 0.15s;position:relative;overflow:hidden;background:var(--surface2)}
+.photo-slot:hover{border-color:var(--accent);background:var(--accent-bg)}
+.photo-slot.captured{border-style:solid;border-color:var(--green);background:var(--green-bg)}
+.photo-slot.processing{border-color:var(--accent);border-style:solid}
+.photo-slot img{width:100%;height:100%;object-fit:cover}
+.slot-label{font-size:10px;font-weight:600;color:var(--text3);margin-top:4px;text-transform:uppercase;letter-spacing:0.4px}
+.slot-icon{font-size:22px;margin-bottom:4px;opacity:0.5}
+.slot-check{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700}
+
+/* Camera */
+.cam-wrap{background:#111;border-radius:var(--r);overflow:hidden;position:relative}
+video{width:100%;display:block;max-height:380px;object-fit:cover}
+#overlay-canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+.cam-placeholder{background:#111;border-radius:var(--r);min-height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#666;text-align:center;padding:24px}
+.cam-placeholder .big-icon{font-size:52px;opacity:0.3}
+.cam-controls{display:flex;align-items:center;gap:8px;padding:10px 0 0}
+.scan-count{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}
+
+/* Lock bar */
+.lock-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px}
+.lock-bar.locked{border-color:var(--red-light);background:var(--red-bg)}
+.lock-row{display:flex;align-items:center;gap:12px}
+.lock-badge{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;background:var(--amber-bg);color:var(--amber);font-size:12px;font-weight:700;white-space:nowrap}
+.lock-badge.locked{background:var(--red-bg);color:var(--red)}
+.lock-badge.safe{background:var(--green-bg);color:var(--green)}
+.lock-timer{font-size:20px;font-weight:600;font-family:'DM Mono',monospace;letter-spacing:-0.5px;color:var(--amber)}
+.lock-timer.locked{color:var(--red)}
+.pbar{height:4px;background:var(--surface2);border-radius:2px;overflow:hidden;margin-top:8px}
+.pfill{height:100%;border-radius:2px;transition:width 1s linear,background 0.5s}
+
+/* Results */
+.result-item{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--border);animation:fadeSlide 0.25s ease}
+@keyframes fadeSlide{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.result-item:last-child{border-bottom:none}
+
+/* Absent queue card */
+.absent-card{border-left:3px solid var(--amber);border-radius:0 var(--rs) var(--rs) 0}
+
+/* Sheet status */
+.sheet-status{display:flex;align-items:center;gap:6px;font-size:12px;padding:5px 10px;border-radius:20px;border:1px solid var(--border);background:var(--surface2)}
+.sheet-dot{width:7px;height:7px;border-radius:50%}
+
+/* Face descriptor progress */
+.fd-progress{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--rs);background:var(--surface2);font-size:12px;margin-top:8px}
+.fd-bar{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.fd-fill{height:100%;background:var(--accent);border-radius:2px;transition:width 0.4s}
+
+/* Tabs */
+.tabs{display:flex;gap:2px;padding:3px;background:var(--surface2);border-radius:var(--rs);border:1px solid var(--border);width:fit-content}
+.tab{padding:6px 14px;border-radius:5px;cursor:pointer;font-size:13px;font-weight:500;color:var(--text2);transition:all 0.12s;border:none;background:none;font-family:inherit}
+.tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+
+/* Pages */
+.page{display:none;flex-direction:column;gap:20px}
+.page.active{display:flex}
+
+/* Toast */
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 16px;border-radius:var(--rs);font-size:13px;font-weight:500;z-index:9999;opacity:0;transform:translateY(6px);transition:all 0.2s;pointer-events:none;max-width:340px;background:var(--text);color:#fff}
+.toast.show{opacity:1;transform:none}
+.toast.ok{background:var(--green)}
+.toast.err{background:var(--red)}
+.toast.warn{background:#b45309}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal-bg.hidden{display:none}
+.modal{background:var(--surface);border-radius:var(--r);padding:24px;width:100%;max-width:380px;border:1px solid var(--border)}
+.modal h3{font-size:16px;font-weight:600;margin-bottom:8px}
+.modal p{font-size:13px;color:var(--text2);margin-bottom:16px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end}
+
+/* Settings */
+.settings-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:16px}
+.settings-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.settings-desc{font-size:12px;color:var(--text2);margin-bottom:14px;line-height:1.6}
+.code-block{background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:10px 12px;font-family:'DM Mono',monospace;font-size:11px;color:var(--text);margin-bottom:12px;overflow-x:auto;white-space:pre}
+
+/* Empty state */
+.empty{text-align:center;padding:48px 24px;color:var(--text2)}
+.empty .eic{font-size:40px;margin-bottom:12px;opacity:0.25}
+
+/* Live face box drawn on canvas — colors via JS */
+.flex{display:flex;align-items:center;gap:10px}
+.spacer{flex:1}
+.divider{height:1px;background:var(--border);margin:12px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+</style>
+</head>
+<body>
+
+<div class="app">
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sb-logo">
+    <div class="sb-logo-icon">🎓</div>
+    <div>
+      <div class="sb-logo-text">SmartAttend</div>
+      <div class="sb-logo-sub">AI FACE RECOGNITION</div>
+    </div>
+  </div>
+  <div class="sb-nav">
+    <div class="sb-section">Main</div>
+    <button class="sb-item active" onclick="nav('dashboard',this)"><span class="ic">🏠</span>Dashboard</button>
+    <button class="sb-item" onclick="nav('attendance',this)"><span class="ic">📸</span>Take attendance</button>
+    <button class="sb-item" onclick="nav('register',this)"><span class="ic">➕</span>Register student</button>
+    <div class="sb-section" style="margin-top:6px">Records</div>
+    <button class="sb-item" onclick="nav('students',this)"><span class="ic">👥</span>Students <span class="sb-badge" id="sb-count">0</span></button>
+    <button class="sb-item" onclick="nav('report',this)"><span class="ic">📊</span>Reports</button>
+    <button class="sb-item" onclick="nav('history',this)"><span class="ic">🗓</span>History</button>
+    <div class="sb-section" style="margin-top:6px">Config</div>
+    <button class="sb-item" onclick="nav('settings',this)"><span class="ic">⚙️</span>Settings</button>
+  </div>
+  <div class="sb-footer">
+    <div class="teacher-row">
+      <div class="av" style="background:#dbeafe;color:#1a56db" id="teacher-av">MS</div>
+      <div>
+        <div style="font-size:12px;font-weight:600" id="teacher-name-display">Mrs. Sharma</div>
+        <div style="font-size:11px;color:var(--text2)" id="teacher-class-display">Class 8-B</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <div class="topbar">
+    <div class="page-title" id="page-title">Dashboard</div>
+    <div class="ai-status" id="ai-status">
+      <div class="ai-dot" id="ai-dot"></div>
+      <span id="ai-label">Loading AI...</span>
+    </div>
+    <div id="sheet-status-bar" class="sheet-status" style="display:none">
+      <div class="sheet-dot" id="sheet-dot" style="background:#9c9a90"></div>
+      <span id="sheet-label">Sheets: not connected</span>
+    </div>
+    <div class="topbar-clock" id="clock"></div>
+    <button class="btn btn-primary btn-sm" onclick="nav('attendance',document.querySelector('[onclick*=attendance]'))">📸 Take attendance</button>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-row">
+        <div class="stat"><div class="stat-label">Total students</div><div class="stat-val" id="s-total">0</div><div class="stat-sub">registered</div></div>
+        <div class="stat"><div class="stat-label">Present today</div><div class="stat-val" id="s-present" style="color:var(--green)">—</div><div class="stat-sub" id="s-present-sub">no session</div></div>
+        <div class="stat"><div class="stat-label">Absent today</div><div class="stat-val" id="s-absent" style="color:var(--red)">—</div><div class="stat-sub" id="s-absent-sub">no session</div></div>
+        <div class="stat"><div class="stat-label">Face models</div><div class="stat-val" id="s-faces" style="color:var(--accent)">0</div><div class="stat-sub">trained</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Quick actions</span></div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <button class="btn" style="justify-content:flex-start" onclick="nav('attendance',document.querySelector('[onclick*=attendance]'))">📸 Start attendance scan</button>
+            <button class="btn" style="justify-content:flex-start" onclick="nav('register',document.querySelector('[onclick*=register]'))">➕ Register new student</button>
+            <button class="btn" style="justify-content:flex-start" onclick="nav('report',document.querySelector('[onclick*=report]'))">📊 View attendance report</button>
+            <button class="btn" style="justify-content:flex-start" onclick="exportCSV()">⬇ Export CSV</button>
+            <button class="btn" style="justify-content:flex-start" onclick="nav('settings',document.querySelector('[onclick*=settings]'))">☁ Google Sheets sync</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Today's session</span><span id="dash-lock-badge"></span></div>
+          <div id="dash-session"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Students</span><span class="badge bb" id="dash-count">0 students</span></div>
+        <div id="dash-students"></div>
+      </div>
+    </div>
+
+    <!-- ATTENDANCE -->
+    <div class="page" id="page-attendance">
+      <!-- Lock bar -->
+      <div class="lock-bar" id="lock-bar">
+        <div class="lock-row">
+          <div class="lock-badge" id="lock-badge">🔓 Unlocked</div>
+          <div style="flex:1">
+            <div style="font-size:12px;color:var(--text2)" id="lock-desc">Attendance auto-locks 2 hours after first scan</div>
+          </div>
+          <div class="lock-timer" id="lock-timer">2:00:00</div>
+        </div>
+        <div class="pbar"><div class="pfill" id="pbar-fill" style="width:0%;background:var(--green)"></div></div>
+      </div>
+
+      <div class="grid2">
+        <!-- Left: camera -->
+        <div>
+          <div id="cam-area">
+            <div class="cam-placeholder" id="cam-placeholder">
+              <div class="big-icon">📷</div>
+              <div style="font-size:13px;font-weight:500">Camera not started</div>
+              <div style="font-size:12px;color:#666">Click "Start camera" to begin</div>
+            </div>
+            <div class="cam-wrap" id="cam-wrap" style="display:none">
+              <video id="vid" autoplay muted playsinline></video>
+              <canvas id="overlay-canvas"></canvas>
+            </div>
+          </div>
+          <div class="cam-controls">
+            <button class="btn btn-primary" id="btn-start-cam" onclick="startCamera()">▶ Start camera</button>
+            <button class="btn btn-danger" id="btn-stop-cam" onclick="stopCamera()" style="display:none">⏹ Stop</button>
+            <button class="btn btn-success" id="btn-run-scan" onclick="runFaceScan()" style="display:none" disabled>🔍 Scan faces</button>
+            <div class="spacer"></div>
+            <span class="scan-count" id="scan-count"></span>
+          </div>
+          <div id="absent-section" style="display:none;margin-top:14px">
+            <div class="card absent-card">
+              <div class="card-header">
+                <span class="card-title">⚠ Not detected</span>
+                <span class="badge ba" id="absent-badge">0</span>
+              </div>
+              <div id="absent-list"></div>
+            </div>
+          </div>
+        </div>
+        <!-- Right: results -->
+        <div>
+          <div class="card" style="margin-bottom:12px">
+            <div class="card-header">
+              <span class="card-title">Scan results</span>
+              <div style="display:flex;gap:6px">
+                <span class="badge bg" id="r-present">0 present</span>
+                <span class="badge br" id="r-absent">0 absent</span>
+              </div>
+            </div>
+            <div id="results-list"><div class="empty"><div class="eic">🔍</div><p>No scan yet</p></div></div>
+          </div>
+          <button class="btn btn-primary" id="btn-finalize" onclick="finalizeAttendance()" style="width:100%;justify-content:center;display:none">✅ Finalize &amp; save attendance</button>
+          <button class="btn btn-success" id="btn-sync-sheet" onclick="syncToSheet()" style="width:100%;justify-content:center;display:none;margin-top:8px">☁ Push to Google Sheets</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- REGISTER STUDENT -->
+    <div class="page" id="page-register">
+      <div class="grid2">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Student details</span></div>
+          <div class="fg"><label class="fl">Full name</label><input class="fi" id="r-name" placeholder="e.g. Aarav Sharma"/></div>
+          <div class="input-grid">
+            <div class="fg"><label class="fl">Roll number</label><input class="fi" id="r-roll" type="number" placeholder="01"/></div>
+            <div class="fg"><label class="fl">Gender</label><select class="fi" id="r-gender"><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+          </div>
+          <div class="fg"><label class="fl">Parent phone</label><input class="fi" id="r-phone" placeholder="+977-98XXXXXXXX"/></div>
+          <div class="divider"></div>
+          <div class="fg">
+            <label class="fl">Upload photos — 3 angles</label>
+            <div class="photo-slots" id="photo-slots">
+              <div style="text-align:center;flex:1">
+                <div class="photo-slot" id="ps-front" onclick="pickPhoto('front')"><div class="slot-icon">👤</div><div style="font-size:10px;color:var(--text3)">Click to upload</div></div>
+                <div class="slot-label">Front</div>
+              </div>
+              <div style="text-align:center;flex:1">
+                <div class="photo-slot" id="ps-left" onclick="pickPhoto('left')"><div class="slot-icon">◀</div><div style="font-size:10px;color:var(--text3)">Click to upload</div></div>
+                <div class="slot-label">Left</div>
+              </div>
+              <div style="text-align:center;flex:1">
+                <div class="photo-slot" id="ps-right" onclick="pickPhoto('right')"><div class="slot-icon">▶</div><div style="font-size:10px;color:var(--text3)">Click to upload</div></div>
+                <div class="slot-label">Right</div>
+              </div>
+            </div>
+            <input type="file" id="file-in" accept="image/*" style="display:none" onchange="handlePhoto(event)"/>
+          </div>
+          <div id="face-extract-status" style="display:none" class="fd-progress">
+            <span>🧠 Extracting face descriptor...</span>
+            <div class="fd-bar"><div class="fd-fill" id="fd-fill" style="width:0%"></div></div>
+          </div>
+          <div style="height:8px"></div>
+          <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="registerStudent()">➕ Register student</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Recently registered</span></div>
+          <div id="recent-list"><div class="empty"><div class="eic">👥</div><p>No students yet</p></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDENTS -->
+    <div class="page" id="page-students">
+      <div class="flex">
+        <input class="fi" id="search" placeholder="🔍  Search name or roll..." oninput="renderStudents()" style="max-width:260px"/>
+        <div class="spacer"></div>
+        <button class="btn btn-primary btn-sm" onclick="nav('register',document.querySelector('[onclick*=register]'))">➕ Add</button>
+        <button class="btn btn-sm" onclick="exportCSV()">⬇ Export</button>
+      </div>
+      <div class="tbl-wrap" id="students-tbl"></div>
+    </div>
+
+    <!-- REPORT -->
+    <div class="page" id="page-report">
+      <div class="tabs">
+        <button class="tab active" onclick="reportTab('summary',this)">Summary</button>
+        <button class="tab" onclick="reportTab('grid',this)">Monthly grid</button>
+      </div>
+      <div id="rep-summary"><div class="tbl-wrap" id="rep-tbl"></div></div>
+      <div id="rep-grid" style="display:none"><div class="tbl-wrap" id="monthly-tbl"></div></div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="page" id="page-history">
+      <div class="card"><div class="card-header"><span class="card-title">Session history</span></div><div id="hist-list"><div class="empty"><div class="eic">🗓</div><p>No sessions yet</p></div></div></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="page" id="page-settings">
+      <div class="settings-card">
+        <div class="settings-title">🎓 Teacher profile</div>
+        <div class="settings-desc">Your name and class shown in the sidebar.</div>
+        <div class="input-grid">
+          <div class="fg"><label class="fl">Teacher name</label><input class="fi" id="cfg-teacher" placeholder="Mrs. Sharma"/></div>
+          <div class="fg"><label class="fl">Class name</label><input class="fi" id="cfg-class" placeholder="Class 8-B"/></div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="saveTeacherProfile()">Save profile</button>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title">☁ Google Sheets integration</div>
+        <div class="settings-desc">Connect to Google Sheets to sync student data and attendance records. Follow these steps:</div>
+        <div class="code-block">Step 1: Go to console.cloud.google.com
+Step 2: Create a project → Enable "Google Sheets API"
+Step 3: Create credentials → API Key
+Step 4: Share your Google Sheet with "Anyone with link" (Viewer for read, Editor for write)
+Step 5: Paste the Sheet ID from the URL:
+  https://docs.google.com/spreadsheets/d/[SHEET_ID]/edit</div>
+        <div class="settings-desc">Your sheet should have two tabs:
+• <b>Students</b> — columns: Roll, Name, Gender, Phone
+• <b>Attendance</b> — Row 1: header with dates; Column A: student roll numbers</div>
+        <div class="fg"><label class="fl">Google Sheets API Key</label><input class="fi" id="cfg-apikey" type="password" placeholder="AIzaSy..."/></div>
+        <div class="fg"><label class="fl">Google Sheet ID</label><input class="fi" id="cfg-sheetid" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms"/></div>
+        <div class="fg"><label class="fl">Students tab name</label><input class="fi" id="cfg-students-tab" value="Students" placeholder="Students"/></div>
+        <div class="fg"><label class="fl">Attendance tab name</label><input class="fi" id="cfg-att-tab" value="Attendance" placeholder="Attendance"/></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" onclick="saveSheetConfig()">💾 Save config</button>
+          <button class="btn btn-sm" onclick="testSheetConnection()">🔌 Test connection</button>
+          <button class="btn btn-success btn-sm" onclick="pullStudentsFromSheet()">⬇ Pull students from Sheet</button>
+          <button class="btn btn-amber btn-sm" onclick="pushAttendanceToSheet()">⬆ Push attendance to Sheet</button>
+        </div>
+        <div id="sheet-test-result" style="display:none;margin-top:10px;font-size:12px;padding:8px 12px;border-radius:var(--rs);background:var(--surface2)"></div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title">🧠 AI face recognition</div>
+        <div class="settings-desc">Face recognition uses face-api.js running entirely in your browser. No photos are sent to any server. Models are loaded from CDN on first use (~6 MB).</div>
+        <div class="flex" style="gap:10px;flex-wrap:wrap">
+          <div class="ai-status"><div class="ai-dot" id="ai-dot2"></div><span id="ai-label2">Checking...</span></div>
+          <button class="btn btn-sm" onclick="loadAIModels()">↺ Reload models</button>
+        </div>
+        <div class="settings-desc" style="margin-top:12px">
+          <b>Recognition settings:</b><br>
+          Confidence threshold: faces with similarity &lt; threshold are not matched.
+        </div>
+        <div class="input-grid">
+          <div class="fg"><label class="fl">Match threshold (0.3–0.7)</label><input class="fi" id="cfg-threshold" type="number" step="0.05" min="0.3" max="0.7" value="0.5"/></div>
+          <div class="fg"><label class="fl">Scan interval (ms)</label><input class="fi" id="cfg-interval" type="number" step="100" min="300" max="3000" value="800"/></div>
+        </div>
+        <button class="btn btn-sm" onclick="saveAIConfig()">Save AI settings</button>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title" style="color:var(--red)">⚠ Danger zone</div>
+        <div class="settings-desc">Permanently delete all data stored in this browser.</div>
+        <button class="btn btn-danger btn-sm" onclick="clearAllData()">🗑 Clear all data</button>
+      </div>
+    </div>
+
+  </div><!-- .content -->
+</div><!-- .main -->
+</div><!-- .app -->
+
+<!-- Absent confirm modal -->
+<div class="modal-bg hidden" id="absent-modal">
+  <div class="modal">
+    <h3>Student not detected</h3>
+    <p id="modal-text">Is <b id="modal-name"></b> (Roll #<span id="modal-roll"></span>) absent today?</p>
+    <div class="modal-actions">
+      <button class="btn btn-sm" onclick="modalSkip()">Skip for now</button>
+      <button class="btn btn-success btn-sm" onclick="modalPresent()">Mark present</button>
+      <button class="btn btn-danger btn-sm" onclick="modalAbsent()">Yes, absent</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =================== STATE ===================
+let DB = {
+  students: [],
+  sessions: [],
+  config: {
+    teacherName:'Mrs. Sharma', className:'Class 8-B',
+    apiKey:'', sheetId:'', studentsTab:'Students', attTab:'Attendance',
+    threshold:0.5, interval:800
+  }
+};
+let aiLoaded = false;
+let videoStream = null;
+let scanLoop = null;
+let currentScan = {}; // studentId → 'present'|'absent'
+let lockStart = null;
+let lockTimer = null;
+let sessionLocked = false;
+let LOCK_MS = 2 * 60 * 60 * 1000;
+let pendingSlot = null;
+let pendingPhotos = {front:null,left:null,right:null};
+let descriptors = {}; // studentId → Float32Array (128 dims)
+let modalQueue = [];
+let modalCurrentId = null;
+
+// =================== INIT ===================
+function loadDB(){
+  try{
+    const d=localStorage.getItem('sa2_db');
+    if(d){ const p=JSON.parse(d); DB.students=p.students||[]; DB.sessions=p.sessions||[]; if(p.config) DB.config=Object.assign(DB.config,p.config);}
+    // load descriptors separately (large)
+    const desc=localStorage.getItem('sa2_desc');
+    if(desc) descriptors=JSON.parse(desc,(_,v)=>Array.isArray(v)?new Float32Array(v):v);
+  }catch(e){}
+}
+function saveDB(){
+  try{
+    localStorage.setItem('sa2_db',JSON.stringify({students:DB.students,sessions:DB.sessions,config:DB.config}));
+    // Save descriptors (convert Float32Array to regular array for JSON)
+    const descOut={};
+    Object.keys(descriptors).forEach(k=>{descOut[k]=Array.from(descriptors[k]);});
+    localStorage.setItem('sa2_desc',JSON.stringify(descOut));
+  }catch(e){toast('Storage full — try exporting and clearing old data','warn');}
+}
+
+// =================== HELPERS ===================
+function initials(n){return n.split(' ').map(x=>x[0]||'').join('').toUpperCase().slice(0,2)||'?'}
+const COLORS=['#1a56db','#7c3aed','#15803d','#b45309','#b91c1c','#0e7490','#6d28d9','#b45309','#0f766e','#be185d'];
+function col(roll){return COLORS[(parseInt(roll)||1-1)%COLORS.length]}
+function toast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show '+(type||'');setTimeout(()=>t.className='toast',2800);}
+function today(){return new Date().toISOString().split('T')[0]}
+function todaySession(){return DB.sessions.find(s=>s.date===today())}
+function updateSidebarCount(){const el=document.getElementById('sb-count');if(el)el.textContent=DB.students.length;}
+function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+setInterval(updateClock,1000);updateClock();
+
+function nav(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn)btn.classList.add('active');
+  const titles={dashboard:'Dashboard',attendance:'Take attendance',register:'Register student',students:'Students',report:'Reports',history:'History',settings:'Settings'};
+  document.getElementById('page-title').textContent=titles[id]||id;
+  if(id==='dashboard')renderDashboard();
+  if(id==='students')renderStudents();
+  if(id==='report')renderReport();
+  if(id==='history')renderHistory();
+  if(id==='register')renderRecent();
+  if(id==='attendance'){renderLockBar();renderResults();}
+  if(id==='settings')loadSettingsForm();
+}
+
+// =================== AI MODELS ===================
+const MODEL_URL='https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js/weights';
+async function loadAIModels(){
+  setAIStatus('loading','Loading AI models...');
+  try{
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+    ]);
+    aiLoaded=true;
+    setAIStatus('ready','Face AI ready ✓');
+    const btn=document.getElementById('btn-run-scan');
+    if(btn)btn.disabled=false;
+    toast('Face recognition models loaded ✓','ok');
+  }catch(e){
+    setAIStatus('error','AI load failed');
+    toast('Could not load face-api models. Check internet connection.','err');
+  }
+}
+function setAIStatus(state,label){
+  ['ai-dot','ai-dot2'].forEach(id=>{const d=document.getElementById(id);if(d){d.className='ai-dot'+(state==='ready'?' ready':state==='loading'?' loading':'');}});
+  ['ai-label','ai-label2'].forEach(id=>{const l=document.getElementById(id);if(l)l.textContent=label;});
+}
+
+// =================== CAMERA ===================
+async function startCamera(){
+  if(!aiLoaded){toast('Wait for face AI to finish loading','warn');return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    videoStream=stream;
+    const v=document.getElementById('vid');
+    v.srcObject=stream;
+    document.getElementById('cam-placeholder').style.display='none';
+    document.getElementById('cam-wrap').style.display='block';
+    document.getElementById('btn-start-cam').style.display='none';
+    document.getElementById('btn-stop-cam').style.display='inline-flex';
+    document.getElementById('btn-run-scan').style.display='inline-flex';
+    if(!lockStart&&!sessionLocked){lockStart=Date.now();startLockTimer();}
+    toast('Camera started — click "Scan faces"','ok');
+    // Auto-scan every N ms
+    const iv=parseInt(DB.config.interval)||800;
+    scanLoop=setInterval(()=>autoScanFrame(),iv);
+  }catch(e){
+    toast('Camera access denied. Grant permission and try again.','err');
+  }
+}
+function stopCamera(){
+  if(videoStream){videoStream.getTracks().forEach(t=>t.stop());videoStream=null;}
+  if(scanLoop){clearInterval(scanLoop);scanLoop=null;}
+  document.getElementById('cam-wrap').style.display='none';
+  document.getElementById('cam-placeholder').style.display='flex';
+  document.getElementById('btn-start-cam').style.display='inline-flex';
+  document.getElementById('btn-stop-cam').style.display='none';
+  document.getElementById('btn-run-scan').style.display='none';
+  clearCanvas();
+}
+
+// =================== FACE SCAN ===================
+let isScanning=false;
+async function autoScanFrame(){
+  if(!aiLoaded||!videoStream||isScanning)return;
+  isScanning=true;
+  try{
+    const v=document.getElementById('vid');
+    if(v.readyState<2){isScanning=false;return;}
+    const opts=new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.4});
+    const detections=await faceapi.detectAllFaces(v,opts).withFaceLandmarks(true).withFaceDescriptors();
+    drawBoxes(detections,v);
+    if(detections.length>0) matchFaces(detections);
+    document.getElementById('scan-count').textContent=`${detections.length} face${detections.length!==1?'s':''} detected`;
+  }catch(e){}
+  isScanning=false;
+}
+
+async function runFaceScan(){
+  if(!aiLoaded){toast('AI models not loaded','err');return;}
+  if(!videoStream){toast('Start camera first','err');return;}
+  if(sessionLocked){toast('Attendance is locked','err');return;}
+  toast('🔍 Scanning all faces in frame...');
+  // Force immediate scan
+  isScanning=false;
+  await autoScanFrame();
+  // Show undetected students in absent queue
+  buildAbsentQueue();
+  document.getElementById('btn-finalize').style.display='block';
+  if(DB.config.sheetId&&DB.config.apiKey) document.getElementById('btn-sync-sheet').style.display='block';
+}
+
+function matchFaces(detections){
+  if(!DB.students.length)return;
+  const thresh=parseFloat(DB.config.threshold)||0.5;
+  detections.forEach(det=>{
+    const desc=det.descriptor;
+    let best=null,bestDist=Infinity;
+    DB.students.forEach(s=>{
+      if(descriptors[s.id]){
+        const d=faceapi.euclideanDistance(desc,descriptors[s.id]);
+        if(d<bestDist){bestDist=d;best=s;}
+      }
+    });
+    if(best&&bestDist<thresh){
+      if(currentScan[best.id]!=='present'){
+        currentScan[best.id]='present';
+        renderResults();
+      }
+    }
+  });
+}
+
+function buildAbsentQueue(){
+  const undetected=DB.students.filter(s=>!currentScan[s.id]);
+  const list=document.getElementById('absent-list');
+  const sec=document.getElementById('absent-section');
+  document.getElementById('absent-badge').textContent=undetected.length;
+  if(!undetected.length){sec.style.display='none';return;}
+  sec.style.display='block';
+  list.innerHTML=undetected.map(s=>`
+    <div class="result-item" id="aq-${s.id}">
+      <div class="av" style="width:30px;height:30px;font-size:10px;background:${col(s.roll)}22;color:${col(s.roll)}">${initials(s.name)}</div>
+      <div style="flex:1"><div style="font-weight:500;font-size:13px">${s.name}</div><div style="font-size:11px;color:var(--amber)">Roll #${s.roll} · Not detected</div></div>
+      <div style="display:flex;gap:5px">
+        <button class="btn btn-danger btn-xs" onclick="markAbsent('${s.id}')">Absent</button>
+        <button class="btn btn-success btn-xs" onclick="markPresent('${s.id}')">Present</button>
+      </div>
+    </div>`).join('');
+}
+
+function markAbsent(id){
+  if(sessionLocked){toast('Locked','err');return;}
+  currentScan[id]='absent';
+  removeFromQueue(id);renderResults();
+}
+function markPresent(id){
+  if(sessionLocked){toast('Locked','err');return;}
+  currentScan[id]='present';
+  removeFromQueue(id);renderResults();
+}
+function removeFromQueue(id){
+  const el=document.getElementById('aq-'+id);if(el)el.remove();
+  const rem=document.getElementById('absent-list').children.length;
+  document.getElementById('absent-badge').textContent=rem;
+  if(!rem)document.getElementById('absent-section').style.display='none';
+}
+
+// =================== CANVAS OVERLAY ===================
+function drawBoxes(detections,video){
+  const canvas=document.getElementById('overlay-canvas');
+  const wrap=document.getElementById('cam-wrap');
+  canvas.width=wrap.offsetWidth;canvas.height=wrap.offsetHeight;
+  const scaleX=canvas.width/video.videoWidth;
+  const scaleY=canvas.height/video.videoHeight;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const thresh=parseFloat(DB.config.threshold)||0.5;
+  detections.forEach(det=>{
+    const box=det.detection.box;
+    const x=box.x*scaleX,y=box.y*scaleY,w=box.width*scaleX,h=box.height*scaleY;
+    let matchName=null,bestDist=Infinity;
+    DB.students.forEach(s=>{
+      if(descriptors[s.id]){
+        const d=faceapi.euclideanDistance(det.descriptor,descriptors[s.id]);
+        if(d<bestDist){bestDist=d;matchName=d<thresh?s.name:null;}
+      }
+    });
+    const color=matchName?'#22c55e':'#f59e0b';
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+    ctx.fillStyle=color;ctx.font='bold 12px DM Sans,sans-serif';
+    const label=matchName||'Unknown';
+    const tw=ctx.measureText(label).width+10;
+    ctx.fillRect(x,y-20,tw,18);
+    ctx.fillStyle='#fff';ctx.fillText(label,x+5,y-6);
+  });
+}
+function clearCanvas(){
+  const c=document.getElementById('overlay-canvas');if(c){const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);}
+}
+
+// =================== RESULTS ===================
+function renderResults(){
+  const pids=Object.keys(currentScan).filter(k=>currentScan[k]==='present');
+  const aids=Object.keys(currentScan).filter(k=>currentScan[k]==='absent');
+  document.getElementById('r-present').textContent=pids.length+' present';
+  document.getElementById('r-absent').textContent=aids.length+' absent';
+  const all=[...pids,...aids];
+  if(!all.length){document.getElementById('results-list').innerHTML='<div class="empty"><div class="eic">🔍</div><p>No scan yet</p></div>';return;}
+  document.getElementById('results-list').innerHTML=all.map(id=>{
+    const s=DB.students.find(x=>x.id===id);if(!s)return'';
+    const p=currentScan[id]==='present';
+    return`<div class="result-item">
+      <div class="av" style="width:30px;height:30px;font-size:10px;background:${col(s.roll)}22;color:${col(s.roll)}">${initials(s.name)}</div>
+      <div style="flex:1"><div style="font-weight:500;font-size:13px">${s.name}</div><div style="font-size:11px;color:var(--text3)">Roll #${s.roll}</div></div>
+      <span class="badge ${p?'bg':'br'}">${p?'✓ Present':'✗ Absent'}</span>
+    </div>`;
+  }).join('');
+}
+
+// =================== FINALIZE ===================
+function finalizeAttendance(){
+  if(sessionLocked){toast('Attendance locked','err');return;}
+  if(!Object.keys(currentScan).length){toast('No scan data','err');return;}
+  const d=today();
+  const pids=Object.keys(currentScan).filter(k=>currentScan[k]==='present');
+  const aids=Object.keys(currentScan).filter(k=>currentScan[k]==='absent');
+  pids.forEach(id=>{const s=DB.students.find(x=>x.id===id);if(s)s.totalPresent=(s.totalPresent||0)+1;});
+  aids.forEach(id=>{const s=DB.students.find(x=>x.id===id);if(s)s.totalAbsent=(s.totalAbsent||0)+1;});
+  const sess={date:d,present:pids,absent:aids,savedAt:new Date().toISOString(),lockedAt:null};
+  const idx=DB.sessions.findIndex(s=>s.date===d);
+  if(idx>=0)DB.sessions[idx]=sess;else DB.sessions.push(sess);
+  saveDB();renderDashboard();
+  toast('✅ Attendance saved! '+pids.length+' present, '+aids.length+' absent','ok');
+  document.getElementById('btn-finalize').style.display='none';
+}
+
+// =================== LOCK TIMER ===================
+function startLockTimer(){
+  lockTimer=setInterval(()=>{
+    if(!lockStart)return;
+    const el=Date.now()-lockStart,rem=Math.max(0,LOCK_MS-el),pct=Math.min((el/LOCK_MS)*100,100);
+    const h=Math.floor(rem/3600000),m=Math.floor((rem%3600000)/60000),s=Math.floor((rem%60000)/1000);
+    const tStr=`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const timerEl=document.getElementById('lock-timer');
+    const fillEl=document.getElementById('pbar-fill');
+    const badgeEl=document.getElementById('lock-badge');
+    if(timerEl)timerEl.textContent=tStr;
+    if(fillEl){fillEl.style.width=pct+'%';fillEl.style.background=pct>80?'var(--red)':pct>50?'var(--amber)':'var(--green)';}
+    if(rem<=0){
+      clearInterval(lockTimer);sessionLocked=true;
+      if(timerEl)timerEl.textContent='00:00:00';
+      if(badgeEl){badgeEl.textContent='🔒 Locked';badgeEl.className='lock-badge locked';}
+      const lb=document.getElementById('lock-bar');if(lb)lb.classList.add('locked');
+      const d=today();const idx=DB.sessions.findIndex(s=>s.date===d);
+      if(idx>=0){DB.sessions[idx].lockedAt=new Date().toISOString();saveDB();}
+      toast('🔒 Attendance locked — data is now tamper-proof','warn');
+    } else {
+      if(badgeEl)badgeEl.textContent=`🔓 Locks in ${h}h ${String(m).padStart(2,'0')}m`;
+    }
+  },1000);
+}
+function renderLockBar(){
+  const sess=todaySession();
+  if(sess){
+    sess.present.forEach(id=>currentScan[id]='present');
+    sess.absent.forEach(id=>currentScan[id]='absent');
+    renderResults();
+    if(sess.lockedAt){
+      sessionLocked=true;
+      const b=document.getElementById('lock-badge');if(b){b.textContent='🔒 Locked';b.className='lock-badge locked';}
+      const lb=document.getElementById('lock-bar');if(lb)lb.classList.add('locked');
+      const pf=document.getElementById('pbar-fill');if(pf){pf.style.width='100%';pf.style.background='var(--red)';}
+    } else if(!lockStart){
+      lockStart=new Date(sess.savedAt).getTime();
+      if(!lockTimer)startLockTimer();
+    }
+  }
+}
+
+// =================== REGISTER STUDENT ===================
+function pickPhoto(slot){
+  if(!aiLoaded){toast('Wait for AI models to load first','warn');return;}
+  pendingSlot=slot;
+  document.getElementById('file-in').click();
+}
+
+async function handlePhoto(e){
+  const file=e.target.files[0];if(!file)return;
+  const slot=pendingSlot;
+  const reader=new FileReader();
+  reader.onload=async ev=>{
+    const imgSrc=ev.target.result;
+    pendingPhotos[slot]=imgSrc;
+    // Show preview
+    const ps=document.getElementById('ps-'+slot);
+    ps.innerHTML=`<img src="${imgSrc}" alt="${slot}"/><div class="slot-check">✓</div>`;
+    ps.classList.add('captured');
+    toast(slot+' photo captured','ok');
+    // Extract face descriptor
+    await extractDescriptorFromPhoto(slot,imgSrc);
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+
+let tempDescriptors={front:null,left:null,right:null};
+async function extractDescriptorFromPhoto(slot,src){
+  const bar=document.getElementById('face-extract-status');
+  const fill=document.getElementById('fd-fill');
+  bar.style.display='flex';
+  try{
+    const img=new Image();img.src=src;
+    await new Promise(res=>img.onload=res);
+    const opts=new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.3});
+    const det=await faceapi.detectSingleFace(img,opts).withFaceLandmarks(true).withFaceDescriptor();
+    if(det){
+      tempDescriptors[slot]=det.descriptor;
+      const done=Object.values(tempDescriptors).filter(Boolean).length;
+      fill.style.width=(done/3*100)+'%';
+      toast(`✓ Face detected in ${slot} photo`,'ok');
+    } else {
+      toast(`No face found in ${slot} photo — try a clearer image`,'warn');
+    }
+  }catch(e){toast('Face extraction error','err');}
+  // Hide bar after 2s if all done
+  const done=Object.values(tempDescriptors).filter(Boolean).length;
+  if(done===3){setTimeout(()=>bar.style.display='none',1500);}
+}
+
+function registerStudent(){
+  const name=document.getElementById('r-name').value.trim();
+  const roll=String(document.getElementById('r-roll').value||'').trim();
+  const gender=document.getElementById('r-gender').value;
+  const phone=document.getElementById('r-phone').value.trim();
+  if(!name||!roll){toast('Name and roll number required','err');return;}
+  if(DB.students.find(s=>s.roll===roll.padStart(2,'0'))){toast('Roll number already exists','err');return;}
+  const id='s'+Date.now();
+  const student={id,name,roll:roll.padStart(2,'0'),gender,phone,photos:pendingPhotos,registeredAt:new Date().toISOString(),totalPresent:0,totalAbsent:0};
+  // Average descriptors
+  const validDescs=Object.values(tempDescriptors).filter(Boolean);
+  if(validDescs.length>0){
+    const avg=new Float32Array(128);
+    validDescs.forEach(d=>d.forEach((v,i)=>avg[i]+=v));
+    avg.forEach((_,i)=>avg[i]/=validDescs.length);
+    descriptors[id]=avg;
+  }
+  DB.students.push(student);
+  saveDB();updateSidebarCount();updateStats();
+  // Reset form
+  ['r-name','r-roll','r-phone'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('r-gender').value='';
+  ['front','left','right'].forEach(s=>{const ps=document.getElementById('ps-'+s);ps.innerHTML=`<div class="slot-icon">${s==='front'?'👤':s==='left'?'◀':'▶'}</div><div style="font-size:10px;color:var(--text3)">Click to upload</div>`;ps.className='photo-slot';});
+  pendingPhotos={front:null,left:null,right:null};
+  tempDescriptors={front:null,left:null,right:null};
+  document.getElementById('face-extract-status').style.display='none';
+  renderRecent();
+  toast(name+' registered successfully ✓','ok');
+}
+
+function renderRecent(){
+  const el=document.getElementById('recent-list');
+  const r=[...DB.students].reverse().slice(0,8);
+  if(!r.length){el.innerHTML='<div class="empty"><div class="eic">👥</div><p>No students yet</p></div>';return;}
+  el.innerHTML=r.map(s=>`
+    <div class="result-item">
+      <div class="av" style="width:30px;height:30px;font-size:10px;background:${col(s.roll)}22;color:${col(s.roll)}">${initials(s.name)}</div>
+      <div style="flex:1"><div style="font-weight:500;font-size:13px">${s.name}</div><div style="font-size:11px;color:var(--text3)">Roll #${s.roll}</div></div>
+      ${descriptors[s.id]?'<span class="badge bg" style="font-size:10px">🧠 Face ✓</span>':'<span class="badge ba" style="font-size:10px">No face</span>'}
+    </div>`).join('');
+}
+
+// =================== DASHBOARD ===================
+function updateStats(){
+  document.getElementById('s-total').textContent=DB.students.length;
+  document.getElementById('s-faces').textContent=Object.keys(descriptors).length;
+  document.getElementById('dash-count').textContent=DB.students.length+' students';
+  updateSidebarCount();
+  const sess=todaySession();
+  if(sess){
+    document.getElementById('s-present').textContent=sess.present.length;
+    document.getElementById('s-absent').textContent=sess.absent.length;
+    const pct=DB.students.length?Math.round(sess.present.length/DB.students.length*100):0;
+    document.getElementById('s-present-sub').textContent=pct+'% rate';
+    document.getElementById('s-absent-sub').textContent=sess.lockedAt?'🔒 locked':'editable';
+  }
+}
+function renderDashboard(){
+  updateStats();renderRecent();
+  // Session card
+  const sess=todaySession();
+  const si=document.getElementById('dash-session');
+  const lb=document.getElementById('dash-lock-badge');
+  if(sess){
+    const pct=DB.students.length?Math.round(sess.present.length/DB.students.length*100):0;
+    lb.innerHTML=sess.lockedAt?'<span class="badge br">🔒 Locked</span>':'<span class="badge bg">🔓 Editable</span>';
+    si.innerHTML=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">
+      <div style="text-align:center"><div style="font-size:26px;font-weight:700;color:var(--green)">${sess.present.length}</div><div style="font-size:11px;color:var(--text2)">Present</div></div>
+      <div style="text-align:center"><div style="font-size:26px;font-weight:700;color:var(--red)">${sess.absent.length}</div><div style="font-size:11px;color:var(--text2)">Absent</div></div>
+      <div style="text-align:center"><div style="font-size:26px;font-weight:700;color:var(--accent)">${pct}%</div><div style="font-size:11px;color:var(--text2)">Rate</div></div>
+    </div>
+    <div class="pbar"><div class="pfill" style="width:${pct}%;background:${pct>=75?'var(--green)':'var(--amber)'}"></div></div>`;
+  }else{lb.innerHTML='';si.innerHTML='<div class="empty" style="padding:24px"><div class="eic">📋</div><p>No session today</p></div>';}
+  // Students mini table
+  const el=document.getElementById('dash-students');
+  if(!DB.students.length){el.innerHTML='<div class="empty"><div class="eic">👥</div><p>No students registered</p></div>';return;}
+  el.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Student</th><th>Roll</th><th>Face AI</th><th>Present</th><th>Absent</th></tr></thead><tbody>
+    ${DB.students.slice(0,7).map(s=>`<tr>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="av" style="width:26px;height:26px;font-size:9px;background:${col(s.roll)}22;color:${col(s.roll)}">${initials(s.name)}</div>${s.name}</div></td>
+      <td><span class="badge bgr">#${s.roll}</span></td>
+      <td>${descriptors[s.id]?'<span class="badge bg">✓</span>':'<span class="badge ba">—</span>'}</td>
+      <td style="color:var(--green);font-weight:600">${s.totalPresent||0}</td>
+      <td style="color:var(--red);font-weight:600">${s.totalAbsent||0}</td>
+    </tr>`).join('')}
+    ${DB.students.length>7?`<tr><td colspan="5" style="text-align:center;font-size:12px;color:var(--text2);padding:10px">+${DB.students.length-7} more</td></tr>`:''}
+  </tbody></table></div>`;
+}
+
+// =================== STUDENTS TABLE ===================
+function renderStudents(){
+  const q=(document.getElementById('search')?.value||'').toLowerCase();
+  const f=DB.students.filter(s=>s.name.toLowerCase().includes(q)||s.roll.includes(q));
+  const el=document.getElementById('students-tbl');
+  if(!f.length){el.innerHTML='<div class="empty" style="padding:40px"><div class="eic">🔍</div><p>No students found</p></div>';return;}
+  const total=DB.sessions.length;
+  el.innerHTML=`<table><thead><tr><th>Roll</th><th>Name</th><th>Gender</th><th>Face AI</th><th>Present</th><th>Absent</th><th>Attendance %</th><th></th></tr></thead><tbody>
+    ${f.map(s=>{
+      const pct=total?Math.round((s.totalPresent||0)/total*100):0;
+      const c=pct>=75?'var(--green)':pct>=50?'var(--amber)':'var(--red)';
+      return`<tr>
+        <td><span class="badge bgr">#${s.roll}</span></td>
+        <td><div style="display:flex;align-items:center;gap:8px"><div class="av" style="width:28px;height:28px;font-size:10px;background:${col(s.roll)}22;color:${col(s.roll)}">${initials(s.name)}</div><div><div style="font-weight:500">${s.name}</div>${s.phone?`<div style="font-size:11px;color:var(--text3)">${s.phone}</div>`:''}</div></div></td>
+        <td>${s.gender||'—'}</td>
+        <td>${descriptors[s.id]?'<span class="badge bg" style="font-size:10px">🧠 Trained</span>':'<span class="badge ba" style="font-size:10px">No data</span>'}</td>
+        <td style="color:var(--green);font-weight:600">${s.totalPresent||0}</td>
+        <td style="color:var(--red);font-weight:600">${s.totalAbsent||0}</td>
+        <td><div style="display:flex;align-items:center;gap:6px"><div style="flex:1;background:var(--surface2);border-radius:2px;height:4px;min-width:50px"><div style="width:${pct}%;height:100%;background:${c};border-radius:2px"></div></div><span style="font-size:12px;font-weight:600;color:${c}">${pct}%</span></div></td>
+        <td><button class="btn btn-danger btn-xs" onclick="deleteStudent('${s.id}')">Delete</button></td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+function deleteStudent(id){
+  const s=DB.students.find(x=>x.id===id);if(!s)return;
+  if(!confirm(`Delete ${s.name}? This cannot be undone.`))return;
+  DB.students=DB.students.filter(x=>x.id!==id);
+  delete descriptors[id];
+  saveDB();renderStudents();updateStats();toast(s.name+' removed');
+}
+
+// =================== REPORT ===================
+function reportTab(tab,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active');
+  document.getElementById('rep-summary').style.display=tab==='summary'?'block':'none';
+  document.getElementById('rep-grid').style.display=tab==='grid'?'block':'none';
+  if(tab==='grid')renderGrid();else renderReport();
+}
+function renderReport(){
+  const el=document.getElementById('rep-tbl');
+  if(!DB.students.length){el.innerHTML='<div class="empty" style="padding:40px"><div class="eic">📊</div><p>No students</p></div>';return;}
+  const total=DB.sessions.length;
+  el.innerHTML=`<table><thead><tr><th>Roll</th><th>Name</th><th>Present</th><th>Absent</th><th>Sessions</th><th>Attendance %</th><th>Status</th></tr></thead><tbody>
+    ${DB.students.map(s=>{
+      const pct=total?Math.round((s.totalPresent||0)/total*100):0;
+      const cls=pct>=90?'bg':pct>=75?'bb':pct>=60?'ba':'br';
+      const lbl=pct>=90?'Excellent':pct>=75?'Good':pct>=60?'Average':'Low';
+      return`<tr>
+        <td><span class="badge bgr">#${s.roll}</span></td>
+        <td><div style="display:flex;align-items:center;gap:8px"><div class="av" style="width:26px;height:26px;font-size:9px;background:${col(s.roll)}22;color:${col(s.roll)}">${initials(s.name)}</div>${s.name}</div></td>
+        <td style="color:var(--green);font-weight:600">${s.totalPresent||0}</td>
+        <td style="color:var(--red);font-weight:600">${s.totalAbsent||0}</td>
+        <td>${total}</td>
+        <td><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;background:var(--surface2);border-radius:2px;height:4px;min-width:60px"><div style="width:${pct}%;height:100%;background:${pct>=75?'var(--green)':pct>=50?'var(--amber)':'var(--red)'};border-radius:2px"></div></div><span style="font-weight:600;font-size:12px">${pct}%</span></div></td>
+        <td><span class="badge ${cls}">${lbl}</span></td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+function renderGrid(){
+  const el=document.getElementById('monthly-tbl');
+  if(!DB.sessions.length){el.innerHTML='<div class="empty" style="padding:40px"><div class="eic">🗓</div><p>No sessions yet</p></div>';return;}
+  const recent=DB.sessions.slice(-20);
+  el.innerHTML=`<div style="overflow-x:auto"><table style="table-layout:auto"><thead><tr>
+    <th style="min-width:140px">Student</th>
+    ${recent.map(s=>{const d=new Date(s.date);return`<th style="min-width:38px;font-size:10px;padding:6px 4px;text-align:center">${d.getDate()}<br>${d.toLocaleString('en',{month:'short'})}</th>`;}).join('')}
+    <th>%</th>
+  </tr></thead><tbody>
+    ${DB.students.map(s=>`<tr>
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="av" style="width:22px;height:22px;font-size:9px;background:${col(s.roll)}22;color:${col(s.roll)}">${initials(s.name)}</div><span style="font-size:12px">${s.name}</span></div></td>
+      ${recent.map(sess=>{
+        const p=sess.present.includes(s.id),a=sess.absent.includes(s.id);
+        if(p)return`<td style="background:var(--green-bg);color:var(--green);text-align:center;font-weight:700;font-size:11px;padding:6px 4px">P</td>`;
+        if(a)return`<td style="background:var(--red-bg);color:var(--red);text-align:center;font-weight:700;font-size:11px;padding:6px 4px">A</td>`;
+        return`<td style="text-align:center;color:var(--text3);font-size:11px">—</td>`;
+      }).join('')}
+      <td style="font-weight:600;font-size:12px">${recent.length?Math.round((recent.filter(sess=>sess.present.includes(s.id)).length/recent.length)*100):0}%</td>
+    </tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+// =================== HISTORY ===================
+function renderHistory(){
+  const el=document.getElementById('hist-list');
+  if(!DB.sessions.length){el.innerHTML='<div class="empty" style="padding:40px"><div class="eic">🗓</div><p>No sessions</p></div>';return;}
+  el.innerHTML=[...DB.sessions].reverse().map(s=>{
+    const d=new Date(s.date);
+    const pct=DB.students.length?Math.round(s.present.length/DB.students.length*100):0;
+    return`<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="width:42px;height:42px;border-radius:var(--rs);background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0">
+        <span style="font-size:16px;font-weight:700;line-height:1">${d.getDate()}</span>
+        <span style="font-size:10px;color:var(--text2)">${d.toLocaleString('en',{month:'short'})}</span>
+      </div>
+      <div style="flex:1">
+        <div style="font-weight:500;font-size:13px">${d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</div>
+        <div style="display:flex;gap:10px;margin-top:2px">
+          <span style="font-size:12px;color:var(--green)">✓ ${s.present.length} present</span>
+          <span style="font-size:12px;color:var(--red)">✗ ${s.absent.length} absent</span>
+          <span style="font-size:12px;color:var(--text3)">${pct}%</span>
+        </div>
+      </div>
+      ${s.lockedAt?'<span class="badge br">🔒 Locked</span>':'<span class="badge bg">🔓 Open</span>'}
+    </div>`;
+  }).join('');
+}
+
+// =================== EXPORT ===================
+function exportCSV(){
+  if(!DB.students.length){toast('No data to export','err');return;}
+  const rows=[['Roll','Name','Gender','Phone','Total Present','Total Absent','Sessions','Attendance %','Face Trained']];
+  const total=DB.sessions.length;
+  DB.students.forEach(s=>{
+    const pct=total?Math.round((s.totalPresent||0)/total*100):0;
+    rows.push([s.roll,s.name,s.gender||'',s.phone||'',s.totalPresent||0,s.totalAbsent||0,total,pct+'%',descriptors[s.id]?'Yes':'No']);
+  });
+  const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='attendance_'+today()+'.csv';a.click();
+  toast('CSV exported ✓','ok');
+}
+
+// =================== GOOGLE SHEETS ===================
+function saveSheetConfig(){
+  DB.config.apiKey=document.getElementById('cfg-apikey').value.trim();
+  DB.config.sheetId=document.getElementById('cfg-sheetid').value.trim();
+  DB.config.studentsTab=document.getElementById('cfg-students-tab').value.trim()||'Students';
+  DB.config.attTab=document.getElementById('cfg-att-tab').value.trim()||'Attendance';
+  saveDB();
+  updateSheetStatusBar();
+  toast('Sheet config saved ✓','ok');
+}
+function saveTeacherProfile(){
+  DB.config.teacherName=document.getElementById('cfg-teacher').value.trim()||'Teacher';
+  DB.config.className=document.getElementById('cfg-class').value.trim()||'Class';
+  saveDB();
+  document.getElementById('teacher-name-display').textContent=DB.config.teacherName;
+  document.getElementById('teacher-class-display').textContent=DB.config.className;
+  const av=document.getElementById('teacher-av');
+  if(av)av.textContent=initials(DB.config.teacherName);
+  toast('Profile saved ✓','ok');
+}
+function saveAIConfig(){
+  DB.config.threshold=parseFloat(document.getElementById('cfg-threshold').value)||0.5;
+  DB.config.interval=parseInt(document.getElementById('cfg-interval').value)||800;
+  saveDB();toast('AI settings saved ✓','ok');
+}
+function loadSettingsForm(){
+  document.getElementById('cfg-teacher').value=DB.config.teacherName||'';
+  document.getElementById('cfg-class').value=DB.config.className||'';
+  document.getElementById('cfg-apikey').value=DB.config.apiKey||'';
+  document.getElementById('cfg-sheetid').value=DB.config.sheetId||'';
+  document.getElementById('cfg-students-tab').value=DB.config.studentsTab||'Students';
+  document.getElementById('cfg-att-tab').value=DB.config.attTab||'Attendance';
+  document.getElementById('cfg-threshold').value=DB.config.threshold||0.5;
+  document.getElementById('cfg-interval').value=DB.config.interval||800;
+}
+function updateSheetStatusBar(){
+  const bar=document.getElementById('sheet-status-bar');
+  const dot=document.getElementById('sheet-dot');
+  const lbl=document.getElementById('sheet-label');
+  if(DB.config.sheetId&&DB.config.apiKey){
+    bar.style.display='flex';dot.style.background='var(--amber)';lbl.textContent='Sheets: configured';
+  } else {
+    bar.style.display='none';
+  }
+}
+
+async function sheetsGet(range){
+  const url=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(DB.config.sheetId)}/values/${encodeURIComponent(range)}?key=${encodeURIComponent(DB.config.apiKey)}`;
+  const r=await fetch(url);
+  if(!r.ok)throw new Error((await r.json()).error?.message||r.statusText);
+  return r.json();
+}
+async function sheetsAppend(range,values){
+  const url=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(DB.config.sheetId)}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&key=${encodeURIComponent(DB.config.apiKey)}`;
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({values})});
+  if(!r.ok)throw new Error((await r.json()).error?.message||r.statusText);
+  return r.json();
+}
+
+async function testSheetConnection(){
+  if(!DB.config.apiKey||!DB.config.sheetId){toast('Save API key and Sheet ID first','err');return;}
+  const res=document.getElementById('sheet-test-result');
+  res.style.display='block';res.textContent='Testing connection...';
+  try{
+    const data=await sheetsGet(`${DB.config.studentsTab}!A1:A2`);
+    res.textContent='✅ Connection successful! Sheet is accessible.';
+    res.style.color='var(--green)';
+    const dot=document.getElementById('sheet-dot');const lbl=document.getElementById('sheet-label');
+    if(dot)dot.style.background='var(--green)';if(lbl)lbl.textContent='Sheets: connected ✓';
+  }catch(e){
+    res.textContent='❌ Error: '+e.message+'\n\nCheck: API key is correct, Sheet is shared publicly, Sheets API is enabled in your Google Cloud project.';
+    res.style.color='var(--red)';
+  }
+}
+
+async function pullStudentsFromSheet(){
+  if(!DB.config.apiKey||!DB.config.sheetId){toast('Configure Google Sheets first','err');return;}
+  toast('Pulling students from Sheet...');
+  try{
+    const data=await sheetsGet(`${DB.config.studentsTab}!A:D`);
+    const rows=(data.values||[]).slice(1); // skip header
+    let added=0;
+    rows.forEach(row=>{
+      const [roll,name,gender,phone]=row;
+      if(!roll||!name)return;
+      const r=String(roll).padStart(2,'0');
+      if(!DB.students.find(s=>s.roll===r)){
+        DB.students.push({id:'s'+Date.now()+Math.random(),name,roll:r,gender:gender||'',phone:phone||'',photos:{},registeredAt:new Date().toISOString(),totalPresent:0,totalAbsent:0});
+        added++;
+      }
+    });
+    saveDB();updateStats();renderRecent();
+    toast(`✅ ${added} students pulled from Sheet`,'ok');
+  }catch(e){toast('Sheet error: '+e.message,'err');}
+}
+
+async function pushAttendanceToSheet(){
+  if(!DB.config.apiKey||!DB.config.sheetId){toast('Configure Google Sheets first','err');return;}
+  const sess=todaySession();
+  if(!sess){toast('No attendance session today','err');return;}
+  toast('Pushing attendance to Sheet...');
+  try{
+    const dateStr=today();
+    const rows=DB.students.map(s=>[
+      s.roll,s.name,
+      sess.present.includes(s.id)?'P':sess.absent.includes(s.id)?'A':'—',
+      dateStr
+    ]);
+    await sheetsAppend(`${DB.config.attTab}!A:D`,[['Roll','Name','Status','Date'],...rows]);
+    const dot=document.getElementById('sheet-dot');const lbl=document.getElementById('sheet-label');
+    if(dot)dot.style.background='var(--green)';if(lbl)lbl.textContent='Sheets: synced ✓';
+    toast('✅ Attendance pushed to Google Sheet','ok');
+  }catch(e){toast('Sheet error: '+e.message,'err');}
+}
+function syncToSheet(){pushAttendanceToSheet();}
+
+function clearAllData(){
+  if(!confirm('Delete ALL students, sessions, and face data? This cannot be undone.'))return;
+  DB.students=[];DB.sessions=[];descriptors={};
+  saveDB();location.reload();
+}
+
+// =================== MODAL ===================
+function modalAbsent(){markAbsent(modalCurrentId);closeModal();}
+function modalPresent(){markPresent(modalCurrentId);closeModal();}
+function modalSkip(){closeModal();}
+function closeModal(){document.getElementById('absent-modal').classList.add('hidden');modalCurrentId=null;}
+
+// =================== BOOT ===================
+loadDB();
+updateStats();
+renderDashboard();
+renderRecent();
+updateSheetStatusBar();
+// Set teacher display
+document.getElementById('teacher-name-display').textContent=DB.config.teacherName||'Teacher';
+document.getElementById('teacher-class-display').textContent=DB.config.className||'Class';
+const avEl=document.getElementById('teacher-av');if(avEl)avEl.textContent=initials(DB.config.teacherName||'T');
+// Load AI
+loadAIModels();
+// Demo data prompt
+setTimeout(()=>{
+  if(!DB.students.length){
+    if(confirm('Load 20 sample students to explore the app? (You can delete them later)')){loadDemoStudents();}
+  }
+},1000);
+
+function loadDemoStudents(){
+  const names=['Aarav Sharma','Bina Thapa','Chandan Rai','Deepa Gurung','Eshaan Lama','Fina Karki','Ganesh Tamang','Hira Bista','Ishaan Magar','Jina Rana','Kiran Shrestha','Lina Pradhan','Mohan Adhikari','Nisha Basnet','Om Poudel','Puja Ghimire','Rohan Dhakal','Sita Acharya','Tilak Bhatta','Usha Devkota'];
+  names.forEach((name,i)=>{
+    DB.students.push({id:'demo'+(i+1),name,roll:String(i+1).padStart(2,'0'),gender:i%2===0?'Male':'Female',phone:'+977-98'+(10000000+i*111111),photos:{},registeredAt:new Date().toISOString(),totalPresent:0,totalAbsent:0});
+  });
+  saveDB();updateStats();renderRecent();renderDashboard();
+  toast('20 demo students loaded ✓','ok');
+}
+</script>
+</body>
+</html>
